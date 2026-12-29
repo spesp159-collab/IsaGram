@@ -1,0 +1,34 @@
+name: Build IsaGram
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.9.2
+      - name: SDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+      - name: Settings
+        env:
+          API_ID: ${{ secrets.API_ID }}
+          API_HASH: ${{ secrets.API_HASH }}
+        run: |
+          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i "s/APP_ID = 4;/APP_ID = $API_ID;/; s/APP_HASH = \"[0-9a-f]*\"/APP_HASH = \"$API_HASH\"/" $F
+          sed -i 's/>Telegram Beta</>IsaGram</' TMessagesProj/src/main/res/values/strings.xml
+          sed -i 's/abiFilters .*/abiFilters "arm64-v8a"/' TMessagesProj_App/build.gradle
+      - name: Build
+        run: gradle :TMessagesProj_App:assembleAfatDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IsaGram
+          path: TMessagesProj_App/build/outputs/apk/**/*.apk
